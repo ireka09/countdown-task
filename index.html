@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Countdown Tasks 🌟</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 15px 40px;
+      background: #f0f4f8;
+      color: #333;
+    }
+    header {
+      background: #3f51b5;
+      color: white;
+      padding: 20px 0;
+      margin-bottom: 30px;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 700;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(63,81,181,0.3);
+    }
+    form {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 25px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    input[type="text"], input[type="datetime-local"] {
+      flex: 1 1 200px;
+      padding: 12px 15px;
+      font-size: 1.1rem;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      transition: border-color 0.3s;
+    }
+    input[type="text"]:focus, input[type="datetime-local"]:focus {
+      border-color: #3f51b5;
+      outline: none;
+      box-shadow: 0 0 8px rgba(63,81,181,0.4);
+    }
+    button {
+      background: #3f51b5;
+      border: none;
+      color: white;
+      padding: 12px 25px;
+      font-size: 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s;
+      flex: 0 0 auto;
+      box-shadow: 0 3px 7px rgba(63,81,181,0.5);
+    }
+    button:hover {
+      background: #303f9f;
+      box-shadow: 0 5px 12px rgba(48,63,159,0.7);
+    }
+    ul { list-style-type: none; padding-left: 0; margin: 0; }
+    li {
+      background: white;
+      margin-bottom: 12px;
+      padding: 16px 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    li.urgent {
+      background: #fff0f0;
+      border-left: 6px solid #e53935;
+      box-shadow: 0 2px 15px rgba(229,57,53,0.3);
+    }
+    .task-name {
+      font-weight: 600;
+      font-size: 1.2rem;
+      max-width: 45%;
+      color: #222;
+      word-break: break-word;
+    }
+    .countdown {
+      font-family: 'Courier New', Courier, monospace;
+      color: #1e88e5;
+      font-weight: 700;
+      font-size: 1.1rem;
+      min-width: 180px;
+      text-align: right;
+    }
+    .remove-btn {
+      background: #e53935;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-left: 18px;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover { background: #b71c1c; }
+    @media (max-width: 600px) {
+      .task-name { max-width: 40%; }
+      .countdown { min-width: 130px; font-size: 1rem; }
+      form { flex-direction: column; gap: 15px; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>Countdown Tasks 🌟</header>
+  <form id="taskForm" autocomplete="off">
+    <input type="text" id="taskName" placeholder="Task name" required />
+    <input type="datetime-local" id="taskDeadline" required />
+    <button type="submit">Add Task</button>
+  </form>
+  <ul id="tasksList"></ul>
+  <script>
+    const taskForm = document.getElementById('taskForm');
+    const tasksList = document.getElementById('tasksList');
+    let tasks = [];
+    window.onload = () => {
+      const savedTasks = localStorage.getItem('countdownTasks');
+      if (savedTasks) {
+        tasks = JSON.parse(savedTasks).map(task => ({...task, deadline: new Date(task.deadline)}));
+        renderTasks();
+      }
+      requestNotificationPermission();
+    };
+    function saveTasks() {
+      const serializable = tasks.map(t => ({ ...t, deadline: t.deadline.toISOString() }));
+      localStorage.setItem('countdownTasks', JSON.stringify(serializable));
+    }
+    taskForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('taskName').value.trim();
+      const deadlineInput = document.getElementById('taskDeadline').value;
+      if (!name || !deadlineInput) return;
+      const deadline = new Date(deadlineInput);
+      if (deadline <= new Date()) { alert('Please choose a future date/time.'); return; }
+      const task = { id: Date.now(), name, deadline, notified: false };
+      tasks.push(task);
+      saveTasks();
+      renderTasks();
+      taskForm.reset();
+    });
+    function removeTask(id) {
+      tasks = tasks.filter(task => task.id !== id);
+      saveTasks();
+      renderTasks();
+    }
+    function renderTasks() {
+      tasksList.innerHTML = '';
+      const now = new Date().getTime();
+      tasks.forEach(task => {
+        const li = document.createElement('li');
+        const timeLeft = task.deadline.getTime() - now;
+        if (timeLeft <= 86400000 && timeLeft > 0) li.classList.add('urgent');
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'task-name';
+        nameSpan.textContent = task.name;
+        const countdownSpan = document.createElement('span');
+        countdownSpan.className = 'countdown';
+        countdownSpan.id = 'countdown-' + task.id;
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'remove-btn';
+        removeBtn.textContent = 'Remove';
+        removeBtn.onclick = () => removeTask(task.id);
+        li.appendChild(nameSpan);
+        li.appendChild(countdownSpan);
+        li.appendChild(removeBtn);
+        tasksList.appendChild(li);
+      });
+    }
+    function requestNotificationPermission() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    }
+    function sendNotification(task) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Task Deadline Reached', {
+          body: `${task.name} deadline has been reached!`,
+          icon: 'https://cdn-icons-png.flaticon.com/512/747/747310.png'
+        });
+      } else {
+        alert(`Task Deadline Reached: ${task.name}`);
+      }
+    }
+    setInterval(() => {
+      const now = new Date().getTime();
+      tasks.forEach(task => {
+        const countdownElem = document.getElementById('countdown-' + task.id);
+        if (!countdownElem) return;
+        const distance = task.deadline.getTime() - now;
+        if (distance <= 0) {
+          countdownElem.textContent = '⏰ Deadline reached!';
+          if (!task.notified) {
+            sendNotification(task);
+            task.notified = true;
+            saveTasks();
+          }
+          return;
+        }
+        const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+        countdownElem.textContent = `${days}d ${hours}h ${minutes}m ${seconds}s`;
+      });
+    }, 1000);
+  </script>
+</body>
+</html>
